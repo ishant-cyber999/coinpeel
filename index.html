@@ -1,0 +1,214 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>CoinPeel — Fair Cashback Scratch Card</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <!-- Full-screen confetti canvas (only runs during win celebrations) -->
+  <canvas id="confetti-canvas" class="confetti-canvas" aria-hidden="true"></canvas>
+
+  <div class="page">
+    <!-- Header with original code-drawn CoinPeel brand logo -->
+    <header class="header">
+      <div class="brand">
+        <svg class="logo" viewBox="0 0 40 40" width="40" height="40" aria-hidden="true">
+          <rect width="40" height="40" rx="12" fill="#0d6e52" />
+          <circle cx="19" cy="21" r="10" fill="#f2c14e" />
+          <circle cx="19" cy="21" r="6.5" fill="none" stroke="#a67312" stroke-width="1.6" stroke-dasharray="2.5 2" />
+          <path d="M22 10 L32 10 L32 20 C28 19 23 14 22 10 Z" fill="#fef3c7" />
+          <path d="M22 10 L32 20" stroke="#c89122" stroke-width="1.2" />
+        </svg>
+        <div>
+          <span class="brand-name">CoinPeel</span>
+          <span class="brand-sub">Fair Cashback Rewards</span>
+        </div>
+      </div>
+
+      <div class="header-stats">
+        <div class="pill">
+          <span class="pill-label">Total Won</span>
+          <strong class="pill-val" id="total-won">$0</strong>
+        </div>
+        <div class="pill">
+          <span class="pill-label">Pack</span>
+          <strong class="pill-val" id="pack-progress">0 / 5</strong>
+        </div>
+        <button id="sound-btn" class="icon-btn" type="button" aria-label="Toggle sound" aria-pressed="true" title="Toggle scratch sound">
+          <svg id="icon-sound-on" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <path d="M15.5 8.5a5 5 0 0 1 0 7" />
+            <path d="M18.8 5.2a9.5 9.5 0 0 1 0 13.6" />
+          </svg>
+          <svg id="icon-sound-off" class="hidden" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <line x1="22" y1="9" x2="16" y2="15" />
+            <line x1="16" y1="9" x2="22" y2="15" />
+          </svg>
+        </button>
+      </div>
+    </header>
+
+    <!-- Main workspace: Scratch card on left, Fairness & Rewards on right -->
+    <main class="layout">
+      <section class="panel card-stage" aria-label="Scratch card play area">
+        <div class="stage-top">
+          <div>
+            <h1>Scratch &amp; Win</h1>
+            <p class="muted">Peel back 55% of the metallic foil to reveal your reward code.</p>
+          </div>
+          <div class="swatch-group" role="group" aria-label="Choose foil finish">
+            <button class="swatch active" data-foil="gold" type="button" title="Gold foil" aria-label="Gold foil"></button>
+            <button class="swatch" data-foil="silver" type="button" title="Silver foil" aria-label="Silver foil"></button>
+            <button class="swatch" data-foil="mint" type="button" title="Mint foil" aria-label="Mint foil"></button>
+          </div>
+        </div>
+
+        <!-- 5-card pack ticket strip -->
+        <div class="pack-strip" id="pack-strip" aria-label="Current 5-card pack"></div>
+
+        <!-- Fairness commitment strip locked BEFORE scratching -->
+        <div class="lock-bar">
+          <span class="status-dot" id="lock-dot"></span>
+          <span class="lock-label" id="lock-label">Result Locked</span>
+          <code class="lock-hash" id="lock-hash">preparing…</code>
+        </div>
+
+        <!-- Scratch Card Container -->
+        <div class="card-outer">
+          <div class="scratch-box" id="scratch-box">
+            <!-- Hidden Reward Voucher Layer -->
+            <div class="reward" id="reward-layer" data-tier="common">
+              <div class="reward-head">
+                <span class="badge" id="reward-badge">CASHBACK</span>
+                <span class="serial" id="reward-serial">#0001</span>
+              </div>
+
+              <div class="reward-main">
+                <div class="reward-value" id="reward-value">$10</div>
+                <div class="reward-title" id="reward-title">Cashback Bonus</div>
+                <div class="reward-note" id="reward-note">Apply at partner checkout</div>
+              </div>
+
+              <div class="reward-bottom">
+                <div class="voucher">
+                  <span class="voucher-tag">CODE</span>
+                  <code class="voucher-code" id="reward-code">PEEL-XXXX-XXXX</code>
+                  <button id="copy-btn" class="copy-btn" type="button" disabled>Copy</button>
+                </div>
+                <canvas id="barcode-canvas" class="barcode" width="260" height="36" aria-label="Code 39 barcode"></canvas>
+              </div>
+            </div>
+
+            <!-- Interactive Scratch Foil Canvas -->
+            <canvas id="foil-canvas" class="foil-canvas" tabindex="0" aria-label="Scratch off foil. Drag pointer or press Enter to reveal."></canvas>
+            <!-- Shaving flakes layer -->
+            <canvas id="spark-canvas" class="spark-canvas" aria-hidden="true"></canvas>
+          </div>
+        </div>
+
+        <!-- Scratch progress bar -->
+        <div class="progress-block">
+          <div class="progress-row">
+            <span id="progress-text">Drag across the foil to scratch</span>
+            <strong id="progress-pct">0%</strong>
+          </div>
+          <div class="progress-bar" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="progress-bar">
+            <div class="progress-fill" id="progress-fill"></div>
+          </div>
+        </div>
+
+        <!-- Controls -->
+        <div class="actions">
+          <button id="quick-reveal-btn" class="btn btn-outline" type="button">Reveal Card</button>
+          <button id="verify-btn" class="btn btn-verify hidden" type="button">Verify Fairness</button>
+          <button id="next-btn" class="btn btn-primary" type="button">Next Card</button>
+        </div>
+
+        <div id="verify-msg" class="verify-msg hidden" role="status"></div>
+      </section>
+
+      <!-- Side Panel -->
+      <aside class="panel side-panel">
+        <!-- Fairness Mode Toggle -->
+        <div class="mode-switch" role="group" aria-label="Randomness mode">
+          <button class="mode-btn active" data-mode="rng" type="button">Pure CSPRNG Odds</button>
+          <button class="mode-btn" data-mode="deck" type="button">Fair 5-Card Deck</button>
+        </div>
+        <p class="mode-hint" id="mode-hint">
+          Each card draws independently using <code>crypto.getRandomValues()</code> over fixed odds.
+        </p>
+
+        <!-- Tabs -->
+        <div class="tabs" role="tablist">
+          <button class="tab active" role="tab" aria-selected="true" data-tab="odds" type="button">Odds</button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="proof" type="button">Proof</button>
+          <button class="tab" role="tab" aria-selected="false" data-tab="vault" type="button">
+            Vault <span class="count" id="vault-count">0</span>
+          </button>
+        </div>
+
+        <!-- Tab: Transparent Odds & 1,000-Draw Test -->
+        <section class="tab-pane active" id="pane-odds" role="tabpanel">
+          <ul class="odds-list" id="odds-list"></ul>
+
+          <div class="test-card">
+            <div class="test-head">
+              <strong>Test Fairness Live</strong>
+              <span class="muted small">Compare 1,000 real draws to target odds.</span>
+            </div>
+            <button id="sim-btn" class="btn btn-outline btn-sm" type="button">Run 1,000 Draws</button>
+            <div id="sim-output" class="sim-output hidden"></div>
+          </div>
+        </section>
+
+        <!-- Tab: Commit-Reveal Verification Proof -->
+        <section class="tab-pane" id="pane-proof" role="tabpanel">
+          <p class="muted small pane-desc">
+            A hash of the secret seed and prize is locked <em>before</em> you scratch. Reveal the card to unlock the seed and confirm nothing changed.
+          </p>
+          <dl class="proof-list">
+            <div>
+              <dt>Method</dt>
+              <dd><code id="proof-method">SHA-256 + CSPRNG</code></dd>
+            </div>
+            <div>
+              <dt>Card Serial</dt>
+              <dd><code id="proof-serial">#0001</code></dd>
+            </div>
+            <div>
+              <dt>Locked Hash (Before Scratch)</dt>
+              <dd><code class="wrap" id="proof-commit">—</code></dd>
+            </div>
+            <div>
+              <dt>Unlocked Payload (After Scratch)</dt>
+              <dd><code class="wrap" id="proof-payload">Scratch to reveal secret seed…</code></dd>
+            </div>
+            <div>
+              <dt>Recomputed Hash</dt>
+              <dd><code class="wrap" id="proof-check">—</code></dd>
+            </div>
+          </dl>
+          <button id="recheck-btn" class="btn btn-outline btn-full" type="button" disabled>Recompute &amp; Match Hash</button>
+        </section>
+
+        <!-- Tab: Saved Rewards Vault -->
+        <section class="tab-pane" id="pane-vault" role="tabpanel">
+          <div class="vault-top">
+            <span class="muted small">Saved in this browser (localStorage)</span>
+            <button id="clear-vault-btn" class="link-btn" type="button">Reset</button>
+          </div>
+          <div id="vault-list" class="vault-list">
+            <p class="empty">Scratch a card to save its reward code here.</p>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+  <script src="script.js"></script>
+</body>
+</html>
